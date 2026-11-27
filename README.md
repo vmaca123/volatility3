@@ -97,6 +97,23 @@ Run: `python mpfs_marker_slot_state.py <out.json> <name>=<mpfs_allocated0_marker
 **marker_commit5_diff.py** - Compares two `marker_check.py` runs on the same image page by page, e.g. before and with the `PageFileAllocated` commit. For every page the first run read from a page file (any swap layer), it records whether the second run read it from the same place, could not read it, or read it from elsewhere, split by what the first run found on the page (marker pair, bad, no_marker, zero) and the page's `PageFileAllocated` bit. It also counts pages that only the second run reads from a page file. It uses neither Volatility nor MemProcFS.
 Run: `python marker_commit5_diff.py <first .raw.json.gz> <second .raw.json.gz> <x.entries.json> <out.json>`.
 
+## Added 2026-11-27: reset PTEs, Windows 8 kernels, bit 24 kernels
+
+**reset_pte_count.py** - Counts, inside VADs, the software PTEs that match the kernel's `MI_IS_RESET_PTE` test: Valid, Prototype, Transition, `PageFileAllocated` and `PageFileReserved` all clear, and `PageFileHigh` equal to 1 after removing `InvalidPteMask` (not removed when SwizzleBit is set). Also counts how many have bit 7 set (develop reads those from a page file slot), the protection values and raw values, the other both-bits-clear PTEs by page file number and `PageFileHigh`, and PTEs with `PageFileAllocated` set that name slot 1. It uses neither Volatility nor MemProcFS.
+Run: `python reset_pte_count.py <out.json> <name>=<x.entries.json> [...]`. Needs `pte_swizzle_probe.py` output.
+
+**kernel_disasm.py** - A small offline disassembler (capstone) for `ntoskrnl.exe` with symbols from an ISF (the kernel's PDB converted with Volatility's `pdbconv`). `uf` disassembles a function by following branches, like kd's `uf`; `callers` lists `call`/`jmp rel32` sites that target a function; `sym` lists symbols by substring. Addresses are RVAs. Edit `BASE` and `IMAGES` for your files.
+Run: `python kernel_disasm.py <build> uf <Function> [max instructions]`, `... callers <Function>`, `... sym <substring>`. Needs `capstone` and `pefile`.
+
+**kernel_call_context.py** - For one function, prints the instructions before and after each call site in an x64 `ntoskrnl.exe`, to see which constants go into the argument registers. Disassembles linearly between symbols, so re-check hits with `kernel_disasm.py uf`.
+Run: `python kernel_call_context.py <ntoskrnl.exe> <ISF json> <Function> [before] [after]`. Needs `capstone` and `pefile`.
+
+**kernel_pdb_fetch.py** - Reads the PDB name, GUID and age from a PE's debug directory and downloads that PDB from the Microsoft symbol server. Convert it with `pdbconv` from the PDB's folder, giving only the file name (`pdbconv -f C:/...` reads the drive letter as a URL scheme).
+Run: `python kernel_pdb_fetch.py <ntoskrnl.exe> <out folder>`. Needs `pefile`. The two Windows 8 kernels came from the Microsoft Update Catalog: KB4338820 (x64) and KB4338824 (8.1 x86), extracted with `expand -F:*.cab <msu> <dir>` and `expand -F:ntoskrnl.exe <cab> <dir>`.
+
+**isf_bit24_branches.py** - Picks the x64 `ntkrnlmp.pdb` ISFs in Volatility's symbol pack (`windows.zip`) whose `_MMPTE_SOFTWARE.PageFileAllocated` is at bit 24, downloads each original PDB from the Microsoft symbol server by GUID and age, and counts the `<branch>.public.<arch>` part of the source paths in the PDB. Also records `_EPROCESS` and `_KPRCB` sizes.
+Run: `python isf_bit24_branches.py <windows.zip> <PDB folder> <out.json>`. Standard library only.
+
 ## Notes
 
 - Output JSON contains local paths: `image` (the memory image) and `volatility3` (the imported package file).
